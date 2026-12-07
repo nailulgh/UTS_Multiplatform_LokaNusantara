@@ -1,16 +1,25 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/destination_model.dart';
 import 'detail_page.dart';
 
-/// [Modul 01 - Struktur Widget Flutter]
-/// [Modul 07 - Navigasi Antar Halaman & Routing]:
-/// CategoryPage menampilkan katalog destinasi wisata dan kuliner dengan filter kategori,
-/// pengurutan dinamis, serta navigasi ke halaman Detail dengan passing argument (Modul 08).
-/// [Modul 09 - StatefulWidget]: Mengelola state lokal filter kategori, opsi sort, dan bookmark.
 class CategoryPage extends StatefulWidget {
-  const CategoryPage({super.key});
+  final bool isStandalone;
+  final List<DestinationModel>? initialItems;
+  final Function(String id)? onToggleBookmark;
+  final double userLat;
+  final double userLng;
+
+  const CategoryPage({
+    super.key,
+    this.isStandalone = true,
+    this.initialItems,
+    this.onToggleBookmark,
+    this.userLat = -7.9826,
+    this.userLng = 112.6308,
+  });
 
   static const String routeName = '/category';
 
@@ -19,9 +28,7 @@ class CategoryPage extends StatefulWidget {
 }
 
 class _CategoryPageState extends State<CategoryPage> {
-  // ==========================================
-  // [Design System Tokens - Berdasarkan Stitch]
-  // ==========================================
+
   static const Color primaryTeal = Color(0xFF0D9488); // Primary
   static const Color primaryDark = Color(0xFF0F766E);
   static const Color primaryLight = Color(0xFFCCFBF1);
@@ -33,7 +40,6 @@ class _CategoryPageState extends State<CategoryPage> {
   static const Color textMuted = Color(0xFF64748B);
   static const Color favoriteRed = Color(0xFFEF4444);
 
-  // [Modul 09 - State Data]:
   List<DestinationModel> _allDestinations = [];
   List<DestinationModel> _displayedDestinations = [];
   bool _isLoading = true;
@@ -41,7 +47,6 @@ class _CategoryPageState extends State<CategoryPage> {
   String _activeSort = 'Populer';
   final TextEditingController _searchController = TextEditingController();
 
-  // Kategori sesuai desain Stitch Wireframe dengan Icon & Counter
   final List<Map<String, dynamic>> _categoryTabs = [
     {'name': 'Semua', 'icon': '✨'},
     {'name': 'Wisata Alam', 'icon': '🏔️'},
@@ -56,8 +61,24 @@ class _CategoryPageState extends State<CategoryPage> {
   @override
   void initState() {
     super.initState();
-    // [Modul 10 - Membaca data JSON lokal]:
-    _loadDestinations();
+    if (widget.initialItems != null) {
+      _allDestinations = List.from(widget.initialItems!);
+      _isLoading = false;
+      _filterAndSortData();
+    } else {
+      _loadDestinations();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant CategoryPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialItems != null) {
+      setState(() {
+        _allDestinations = List.from(widget.initialItems!);
+        _filterAndSortData();
+      });
+    }
   }
 
   @override
@@ -66,8 +87,6 @@ class _CategoryPageState extends State<CategoryPage> {
     super.dispose();
   }
 
-  /// [Modul 10 - JSON Deserialization]:
-  /// Mengambil data dari assets/data/destinations.json
   Future<void> _loadDestinations() async {
     try {
       final String jsonString =
@@ -113,6 +132,16 @@ class _CategoryPageState extends State<CategoryPage> {
     // 3. Pengurutan (Sorting)
     if (_activeSort == 'Populer') {
       list.sort((a, b) => b.reviewCount.compareTo(a.reviewCount));
+    } else if (_activeSort == 'Terdekat') {
+      final uLat = widget.userLat;
+      final uLng = widget.userLng;
+      list.sort((a, b) {
+        final distA = math.pow(a.latitude - uLat, 2) +
+            math.pow(a.longitude - uLng, 2);
+        final distB = math.pow(b.latitude - uLat, 2) +
+            math.pow(b.longitude - uLng, 2);
+        return distA.compareTo(distB);
+      });
     } else if (_activeSort == 'Harga') {
       list.sort((a, b) => a.ticketPrice.compareTo(b.ticketPrice));
     } else if (_activeSort == 'Rating > 4.6') {
@@ -125,27 +154,29 @@ class _CategoryPageState extends State<CategoryPage> {
     });
   }
 
-  /// [Modul 09 - Bookmark Toggle]:
   void _toggleBookmark(String id) {
-    setState(() {
-      final index = _allDestinations.indexWhere((item) => item.id == id);
-      if (index != -1) {
-        final current = _allDestinations[index].isFavorite;
-        _allDestinations[index] =
-            _allDestinations[index].copyWith(isFavorite: !current);
-        _filterAndSortData();
-      }
-    });
+    if (widget.onToggleBookmark != null) {
+      widget.onToggleBookmark!(id);
+    } else {
+      setState(() {
+        final index = _allDestinations.indexWhere((item) => item.id == id);
+        if (index != -1) {
+          final current = _allDestinations[index].isFavorite;
+          _allDestinations[index] =
+              _allDestinations[index].copyWith(isFavorite: !current);
+          _filterAndSortData();
+        }
+      });
 
-    // [Modul 13 - Interaktivitas SnackBar]:
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Status favorit diperbarui.'),
-        duration: Duration(seconds: 1),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Status favorit diperbarui.'),
+          duration: Duration(seconds: 1),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   int _countByCategory(String category) {
@@ -157,7 +188,7 @@ class _CategoryPageState extends State<CategoryPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: backgroundLight,
-      // [Modul 07 - AppBar Navigasi]:
+
       appBar: _buildAppBar(),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: primaryTeal))
@@ -207,11 +238,15 @@ class _CategoryPageState extends State<CategoryPage> {
     return AppBar(
       backgroundColor: surfaceWhite,
       elevation: 0,
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new, color: textPrimary, size: 18),
-        // [Modul 07 - Navigator.pop]: Kembali ke halaman sebelumnya
-        onPressed: () => Navigator.pop(context),
-      ),
+      automaticallyImplyLeading: widget.isStandalone,
+      leading: widget.isStandalone
+          ? IconButton(
+              icon: const Icon(Icons.arrow_back_ios_new,
+                  color: textPrimary, size: 18),
+              // [Modul 07 - Navigator.pop]: Kembali ke halaman sebelumnya
+              onPressed: () => Navigator.pop(context),
+            )
+          : null,
       title: const Text(
         'Eksplor Wisata & Kuliner',
         style: TextStyle(
@@ -355,12 +390,10 @@ class _CategoryPageState extends State<CategoryPage> {
     );
   }
 
-  /// [Modul 02, 03 - Row Alignment & Sort Option Tabs]:
   Widget _buildSortAndCounterBar() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           // Counter Hasil
           Text(
@@ -371,48 +404,57 @@ class _CategoryPageState extends State<CategoryPage> {
               color: textPrimary,
             ),
           ),
+          const SizedBox(width: 8),
 
           // Pilihan Pengurutan (Pill Button)
-          Row(
-            children: _sortOptions.map((opt) {
-              final isSelected = _activeSort == opt;
-              return Padding(
-                padding: const EdgeInsets.only(left: 6.0),
-                child: InkWell(
-                  onTap: () {
-                    setState(() {
-                      _activeSort = opt;
-                    });
-                    _filterAndSortData();
-                  },
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? primaryLight.withValues(alpha: 0.8)
-                          : surfaceWhite,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: isSelected ? primaryTeal : borderSubtle,
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: _sortOptions.map((opt) {
+                    final isSelected = _activeSort == opt;
+                    return Padding(
+                      padding: const EdgeInsets.only(left: 6.0),
+                      child: InkWell(
+                        onTap: () {
+                          setState(() {
+                            _activeSort = opt;
+                          });
+                          _filterAndSortData();
+                        },
+                        borderRadius: BorderRadius.circular(20),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? primaryLight.withValues(alpha: 0.8)
+                                : surfaceWhite,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: isSelected ? primaryTeal : borderSubtle,
+                            ),
+                          ),
+                          child: Text(
+                            opt,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight:
+                                  isSelected ? FontWeight.bold : FontWeight.normal,
+                              color: isSelected ? primaryDark : textMuted,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                    child: Text(
-                      opt,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight:
-                            isSelected ? FontWeight.bold : FontWeight.normal,
-                        color: isSelected ? primaryDark : textMuted,
-                      ),
-                    ),
-                  ),
+                    );
+                  }).toList(),
                 ),
-              );
-            }).toList(),
+              ),
+            ),
           ),
         ],
       ),

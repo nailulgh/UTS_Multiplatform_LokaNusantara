@@ -1,13 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import '../models/destination_model.dart';
 
-/// [Modul 01 - Struktur Widget Flutter]
-/// [Modul 07 & 08 - Navigasi dengan Passing Arguments]:
-/// DetailPage menerima objek DestinationModel yang dikirimkan melalui
-/// Navigator.pushNamed('/detail', arguments: item).
-/// Data diakses dengan ModalRoute.of(context)!.settings.arguments (Modul 08).
-/// [Modul 09 - StatefulWidget]: Mengelola interaksi status bookmark (like) secara reaktif dengan setState().
 class DetailPage extends StatefulWidget {
   const DetailPage({super.key});
 
@@ -18,9 +12,7 @@ class DetailPage extends StatefulWidget {
 }
 
 class _DetailPageState extends State<DetailPage> {
-  // ==========================================
-  // [Design System Tokens - Sesuai Stitch Canvas]
-  // ==========================================
+
   static const Color primaryTeal = Color(0xFF0D9488); // Primary Color
   static const Color primaryDark = Color(0xFF0F766E);
   static const Color primaryLight = Color(0xFFCCFBF1);
@@ -51,14 +43,11 @@ class _DetailPageState extends State<DetailPage> {
     }
   }
 
-  /// [Modul 09 - Interaksi Tombol Like/Bookmark]:
-  /// Mengubah status favorit secara dinamis dengan setState()
   void _toggleFavorite(DestinationModel item) {
     setState(() {
       _isFavorite = !_isFavorite;
     });
 
-    // [Modul 13 - Feedback Interaktif SnackBar]:
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -89,11 +78,10 @@ class _DetailPageState extends State<DetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    // [Modul 08 - Mengambil Data Argument Navigasi]:
+
     final item =
         ModalRoute.of(context)?.settings.arguments as DestinationModel?;
 
-    // Proteksi data jika halaman dibuka tanpa parameter
     if (item == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Detail Destinasi')),
@@ -128,10 +116,8 @@ class _DetailPageState extends State<DetailPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // [Modul 10 - Hero Photography Banner 320px]
                 _buildHeroBanner(item, activeGallery),
 
-                // [Modul 02 & 05 - Rounded Sheet Content Container]
                 Transform.translate(
                   offset: const Offset(0, -24),
                   child: Container(
@@ -193,12 +179,10 @@ class _DetailPageState extends State<DetailPage> {
 
                         const SizedBox(height: 20),
 
-                        // [Modul 03, 04, 05 - Quick Stat Badges: Rating, Jam Buka, Kota]
                         _buildQuickStatBadges(item),
 
                         const SizedBox(height: 24),
 
-                        // [Modul 06 & 10 - Galeri Foto Tambahan (Horizontal List)]
                         if (activeGallery.length > 1) ...[
                           _buildGalleryThumbnails(activeGallery),
                           const SizedBox(height: 24),
@@ -231,10 +215,8 @@ class _DetailPageState extends State<DetailPage> {
                           const SizedBox(height: 24),
                         ],
 
-                        // [Modul 12 - GPS Coordinates & Map Integration Card]
                         _buildGpsMapCard(item),
 
-                        // Jarak bawah agar tidak tertutup bottom action bar
                         const SizedBox(height: 90),
                       ],
                     ),
@@ -254,7 +236,6 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  /// [Modul 10 - Hero Banner]: Foto utama dengan counter galeri
   Widget _buildHeroBanner(DestinationModel item, List<String> gallery) {
     return Stack(
       children: [
@@ -323,7 +304,6 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  /// [Modul 07 - Navigator.pop & Modul 09 - Bookmark Floating Button]:
   Widget _buildFloatingTopBar(DestinationModel item) {
     return Positioned(
       top: 0,
@@ -335,7 +315,6 @@ class _DetailPageState extends State<DetailPage> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // [Modul 07 - Navigator.pop]: Tombol Kembali
               _buildCircleButton(
                 icon: Icons.arrow_back_ios_new,
                 iconSize: 18,
@@ -358,7 +337,6 @@ class _DetailPageState extends State<DetailPage> {
                     },
                   ),
                   const SizedBox(width: 10),
-                  // [Modul 09 - Toggle Bookmark Favorite]:
                   _buildCircleButton(
                     icon: _isFavorite ? Icons.favorite : Icons.favorite_border,
                     iconColor: _isFavorite ? favoriteRed : textPrimary,
@@ -401,7 +379,6 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  /// [Modul 02, 03 - Row & SpaceBetween]: Kategori dan Harga
   Widget _buildCategoryAndPriceRow(DestinationModel item) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -434,7 +411,6 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  /// [Modul 04 & 05 - Row, Expanded, & Card Stat Badges]:
   Widget _buildQuickStatBadges(DestinationModel item) {
     return Row(
       children: [
@@ -517,7 +493,6 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  /// [Modul 06 - Horizontal Gallery ListView]:
   Widget _buildGalleryThumbnails(List<String> gallery) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -562,6 +537,16 @@ class _DetailPageState extends State<DetailPage> {
                         width: 80,
                         height: 64,
                         fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          width: 80,
+                          height: 64,
+                          color: primaryLight,
+                          child: const Icon(
+                            Icons.broken_image_outlined,
+                            size: 24,
+                            color: primaryTeal,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -574,7 +559,6 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  /// [Modul 02 - Wrap Widget untuk Fasilitas]:
   Widget _buildFacilitiesSection(DestinationModel item) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -625,7 +609,6 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  /// [Modul 12 - GPS Coordinates Card]:
   Widget _buildGpsMapCard(DestinationModel item) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -757,7 +740,6 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  /// [Modul 04 - Bottom Action Bar dengan Expanded]:
   Widget _buildBottomActionBar(DestinationModel item) {
     return Positioned(
       bottom: 0,

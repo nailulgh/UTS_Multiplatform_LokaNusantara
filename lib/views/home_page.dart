@@ -2,11 +2,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/destination_model.dart';
+import 'category_page.dart';
+import 'saved_page.dart';
+import 'profile_page.dart';
 
-/// [Modul 01 - Pengenalan Flutter & Struktur Widget]
-/// [Modul 09 - StatefulWidget]: HomePage menggunakan StatefulWidget karena memiliki
-/// variabel state yang berubah secara dinamis berdasarkan interaksi pengguna:
-/// pencarian teks, filter kategori aktif, data destinasi lokal, dan status bookmark.
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -17,7 +16,6 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  // [Design System Tokens - Berdasarkan Stitch Design System]
   static const Color primaryTeal = Color(0xFF0D9488);
   static const Color primaryDark = Color(0xFF0F766E);
   static const Color primaryLight = Color(0xFFCCFBF1);
@@ -29,16 +27,17 @@ class _HomePageState extends State<HomePage> {
   static const Color textMuted = Color(0xFF64748B);
   static const Color favoriteRed = Color(0xFFEF4444);
 
-  // [Modul 09 - State Management]: Variabel state
+
   List<DestinationModel> _allDestinations = [];
   List<DestinationModel> _filteredDestinations = [];
   bool _isLoading = true;
   String _selectedCategory = 'Semua';
   final TextEditingController _searchController = TextEditingController();
 
-  // [Modul 12 - Akses Lokasi dengan GPS]: Simulasi info geolokasi perangkat
   String _currentKecamatan = 'Klojen';
   String _currentKota = 'Kota Malang';
+  double _userLat = -7.9826;
+  double _userLng = 112.6308;
 
   // Daftar kategori sesuai topik perancangan
   final List<String> _categories = [
@@ -55,7 +54,6 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    // [Modul 10 - Integrasi Data JSON]: Muat data lokal saat widget pertama kali diinisialisasi
     _loadDestinationsFromJson();
   }
 
@@ -65,7 +63,6 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
-  /// [Modul 10 - Deserialisasi JSON]:
   /// Mengambil data dari assets/data/destinations.json dan mengubahnya menjadi
   /// List objek DestinationModel menggunakan factory constructor fromJson.
   Future<void> _loadDestinationsFromJson() async {
@@ -78,7 +75,7 @@ class _HomePageState extends State<HomePage> {
           .map((item) => DestinationModel.fromJson(item as Map<String, dynamic>))
           .toList();
 
-      // [Modul 09 - setState()]: Memperbarui state agar UI dirender ulang
+      // setState()]: Memperbarui state agar UI dirender ulang
       setState(() {
         _allDestinations = loadedList;
         _filteredDestinations = loadedList;
@@ -109,7 +106,7 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  /// [Modul 09 - Like/Bookmark Toggle]:
+  ///  Like/Bookmark Toggle]:
   /// Mengubah status favorit destinasi secara dinamis
   void _toggleBookmark(String id) {
     setState(() {
@@ -122,7 +119,7 @@ class _HomePageState extends State<HomePage> {
       }
     });
 
-    // [Modul 13 - Feedback Interaktif SnackBar]
+    // Feedback Interaktif SnackBar]
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -133,11 +130,13 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// [Modul 12 - GPS Refresh]: Simulasi pembaruan lokasi perangkat
+  /// Simulasi pembaruan lokasi perangkat
   void _refreshLocation() {
     setState(() {
       _currentKecamatan = 'Batu';
       _currentKota = 'Kota Wisata Batu';
+      _userLat = -7.8712;
+      _userLng = 112.5273;
     });
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -150,59 +149,108 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: backgroundLight,
+        body: Center(
+          child: CircularProgressIndicator(color: primaryTeal),
+        ),
+      );
+    }
+
+
+    // IndexedStack mempertahankan state seluruh 4 halaman (Beranda, Eksplor, Disimpan, Akun)
+    // sehingga perpindahan antar tab instan dan status bookmark tersinkronisasi.
     return Scaffold(
       backgroundColor: backgroundLight,
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(
-                child: CircularProgressIndicator(color: primaryTeal),
-              )
-            : RefreshIndicator(
-                color: primaryTeal,
-                onRefresh: _loadDestinationsFromJson,
-                child: SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // 1. Header Lokasi GPS & Notifikasi
-                        _buildLocationHeader(),
+      body: IndexedStack(
+        index: _currentNavIndex,
+        children: [
+          // Tab 0: Beranda (Home)
+          SafeArea(child: _buildHomeTabContent()),
 
-                        const SizedBox(height: 16),
+          // Tab 1: Eksplor (Category Page)
+          CategoryPage(
+            isStandalone: false,
+            initialItems: _allDestinations,
+            onToggleBookmark: _toggleBookmark,
+            userLat: _userLat,
+            userLng: _userLng,
+          ),
 
-                        // 2. Greeting & Search Bar
-                        _buildHeroSearchSection(),
+          // Tab 2: Disimpan (Saved / Bookmarks Page)
+          SavedPage(
+            initialItems: _allDestinations,
+            onToggleBookmark: _toggleBookmark,
+            onExploreTap: () {
+              setState(() {
+                _currentNavIndex = 0;
+              });
+            },
+            isStandalone: false,
+          ),
 
-                        const SizedBox(height: 20),
-
-                        // 3. Filter Kategori (Horizontal Chips)
-                        _buildCategoryFilter(),
-
-                        const SizedBox(height: 24),
-
-                        // 4. Seksi Destinasi Populer (Horizontal Carousel)
-                        _buildFeaturedSection(),
-
-                        const SizedBox(height: 24),
-
-                        // 5. Seksi Kuliner Legendaris (Vertical Feed)
-                        _buildCulinarySection(),
-
-                        const SizedBox(height: 16),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+          // Tab 3: Akun (Profile Mahasiswa Page)
+          ProfilePage(
+            savedCount: _allDestinations.where((d) => d.isFavorite).length,
+            currentCity: _currentKota,
+            currentDistrict: _currentKecamatan,
+            onOpenSaved: () {
+              setState(() {
+                _currentNavIndex = 2;
+              });
+            },
+            isStandalone: false,
+          ),
+        ],
       ),
-      // 6. Bottom Navigation Bar
       bottomNavigationBar: _buildBottomNavigationBar(),
     );
   }
 
-  /// [Modul 02, 03, & 12 - Row, Column & GPS Header]:
+  /// Konten Utama Tab Beranda
+  Widget _buildHomeTabContent() {
+    return RefreshIndicator(
+      color: primaryTeal,
+      onRefresh: _loadDestinationsFromJson,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 1. Header Lokasi GPS & Notifikasi
+              _buildLocationHeader(),
+
+              const SizedBox(height: 16),
+
+              // 2. Greeting & Search Bar
+              _buildHeroSearchSection(),
+
+              const SizedBox(height: 20),
+
+              // 3. Filter Kategori (Horizontal Chips)
+              _buildCategoryFilter(),
+
+              const SizedBox(height: 24),
+
+              // 4. Seksi Destinasi Populer (Horizontal Carousel)
+              _buildFeaturedSection(),
+
+              const SizedBox(height: 24),
+
+              // 5. Seksi Kuliner Legendaris (Vertical Feed)
+              _buildCulinarySection(),
+
+              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Menampilkan chip lokasi pengguna saat ini dengan ikon pin GPS
   Widget _buildLocationHeader() {
     return Padding(
@@ -284,7 +332,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// [Modul 02 & 10 - Greeting & Search Input]:
   Widget _buildHeroSearchSection() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20.0),
@@ -311,7 +358,6 @@ class _HomePageState extends State<HomePage> {
           ),
           const SizedBox(height: 16),
 
-          // [Modul 10 - TextField Search Bar]:
           Container(
             decoration: BoxDecoration(
               color: surfaceWhite,
@@ -354,7 +400,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// [Modul 02 & 06 - Horizontal Category Chips]:
   Widget _buildCategoryFilter() {
     return SizedBox(
       height: 38,
@@ -415,7 +460,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// [Modul 04, 05 & 06 - Destinasi Populer Horizontal Cards]:
   Widget _buildFeaturedSection() {
     final featuredItems = _filteredDestinations
         .where((item) => item.rating >= 4.7)
@@ -439,8 +483,10 @@ class _HomePageState extends State<HomePage> {
               ),
               InkWell(
                 onTap: () {
-                  // [Modul 07 - Navigasi]: Pindah ke halaman Kategori/Eksplor
-                  Navigator.pushNamed(context, '/category');
+                  // Pindah ke tab Eksplor
+                  setState(() {
+                    _currentNavIndex = 1;
+                  });
                 },
                 child: const Text(
                   'Lihat Semua',
@@ -476,7 +522,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// [Modul 05 - Widget Card & ClipRRect]:
+
   Widget _buildFeaturedCard(DestinationModel item) {
     return Container(
       width: 210,
@@ -491,7 +537,6 @@ class _HomePageState extends State<HomePage> {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () {
-            // [Modul 07 & 08 - Navigasi dengan Argument]:
             // Membuka halaman detail dan meneruskan objek destinasi
             Navigator.pushNamed(
               context,
@@ -552,7 +597,7 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                   ),
-                  // [Modul 09 - Tombol Like/Bookmark]:
+
                   Positioned(
                     top: 8,
                     right: 8,
@@ -649,7 +694,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// [Modul 05 & 06 - Seksi Kuliner Legendaris]:
+
   Widget _buildCulinarySection() {
     final culinaryItems = _filteredDestinations
         .where((item) =>
@@ -693,7 +738,7 @@ class _HomePageState extends State<HomePage> {
           ),
           const SizedBox(height: 12),
 
-          // [Modul 06 - ListView.builder Vertikal]:
+
           ListView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -708,7 +753,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// [Modul 02, 04, 05 - Row, Expanded, & Card Kuliner]:
+
   Widget _buildCulinaryListCard(DestinationModel item) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -750,7 +795,6 @@ class _HomePageState extends State<HomePage> {
                 ),
                 const SizedBox(width: 12),
 
-                // [Modul 04 - Expanded Info Teks]:
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -847,7 +891,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// [Modul 04 & 05 - Bottom Navigation Bar]:
+
   Widget _buildBottomNavigationBar() {
     return Container(
       decoration: BoxDecoration(
@@ -869,9 +913,6 @@ class _HomePageState extends State<HomePage> {
           setState(() {
             _currentNavIndex = index;
           });
-          if (index == 1) {
-            Navigator.pushNamed(context, '/category');
-          }
         },
         type: BottomNavigationBarType.fixed,
         backgroundColor: surfaceWhite,

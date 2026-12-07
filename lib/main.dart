@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'views/home_page.dart';
 import 'views/category_page.dart';
 import 'views/detail_page.dart';
+import 'views/saved_page.dart';
+import 'views/profile_page.dart';
 
-/// [Modul 01 - Struktur Aplikasi Flutter]: Entry point program Flutter
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -19,7 +21,6 @@ void main() {
   runApp(const LokaNusantaraApp());
 }
 
-/// [Modul 01 & 07 - MaterialApp & Named Routes Configuration]:
 /// Root widget yang mengatur konfigurasi tema global dan peta routing aplikasi.
 class LokaNusantaraApp extends StatelessWidget {
   const LokaNusantaraApp({super.key});
@@ -30,7 +31,6 @@ class LokaNusantaraApp extends StatelessWidget {
       title: 'Wisata & Kuliner Lokal',
       debugShowCheckedModeBanner: false,
 
-      // [Stitch Design System Tokens]
       theme: ThemeData(
         useMaterial3: true,
         primaryColor: const Color(0xFF0D9488), // Emerald Teal
@@ -48,15 +48,16 @@ class LokaNusantaraApp extends StatelessWidget {
         ),
       ),
 
-      // [Modul 07 & 08 - Sistem Named Routes]:
       // initialRoute menentukan rute awal yang dibuka (HomePage)
       initialRoute: HomePage.routeName,
 
       // routes mendefinisikan kamus navigasi antar halaman
       routes: {
         HomePage.routeName: (context) => const HomePage(),
-        CategoryPage.routeName: (context) => const CategoryPage(),
+        CategoryPage.routeName: (context) => const CategoryPage(isStandalone: true),
         DetailPage.routeName: (context) => const DetailPage(),
+        SavedPage.routeName: (context) => const SavedPage(isStandalone: true),
+        ProfilePage.routeName: (context) => const ProfilePage(isStandalone: true),
       },
     );
   }
